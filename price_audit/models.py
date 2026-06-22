@@ -85,3 +85,53 @@ class PriceChangeStat:
     price_range: str
     avg_price: float
     standard_price: float
+    min_price: float = 0.0
+    max_price: float = 0.0
+    order_count: int = 0
+    consultants: List[str] = field(default_factory=list)
+    doctors: List[str] = field(default_factory=list)
+    date_range: str = ""
+    is_frequent: bool = False
+
+
+@dataclass
+class StandardVersionInfo:
+    version_id: str
+    version_name: str
+    created_at: str
+    project_count: int
+    file_path: str
+
+
+@dataclass
+class StandardPriceDiff:
+    project_code: str
+    project_name: str
+    field_name: str
+    old_value: float
+    new_value: float
+    diff_value: float
+    diff_percent: float
+
+
+@dataclass
+class StandardVersionDiff:
+    old_version: str
+    new_version: str
+    total_changes: int
+    new_projects: List[str]
+    removed_projects: List[str]
+    price_changes: List[StandardPriceDiff]
+    fee_changes: List[StandardPriceDiff]
+
+
+@dataclass
+class PriceChangeAnalysisResult:
+    store_name: str
+    start_date: str
+    end_date: str
+    total_projects: int
+    total_orders: int
+    changed_projects: int
+    frequent_change_projects: List[PriceChangeStat]
+    all_change_stats: List[PriceChangeStat]

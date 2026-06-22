@@ -9,6 +9,7 @@ from .models import (
     AuditResult,
     SeverityLevel,
     PriceChangeStat,
+    PriceChangeAnalysisResult,
 )
 from .utils import generate_id, calc_diff_percent, is_date_in_range
 from .config import SEVERITY_THRESHOLDS, FREQUENT_CHANGE_THRESHOLD
@@ -33,9 +34,13 @@ class PriceComparator:
         store_name: str,
         transactions: List[TransactionRecord] = None,
         standards: List[StandardPrice] = None,
+        standard_version: str = None,
     ) -> AuditResult:
         if standards is None:
-            standards = self.load_standards()
+            if standard_version:
+                standards = self.importer.load_standard_version(standard_version)
+            else:
+                standards = self.load_standards()
 
         if transactions is None:
             transactions = self.importer.load_latest_transactions(store_name)
@@ -300,24 +305,86 @@ class PriceComparator:
         if threshold is None:
             threshold = FREQUENT_CHANGE_THRESHOLD
 
-        project_prices: Dict[str, List[float]] = defaultdict(list)
-        project_names: Dict[str, str] = {}
+        all_stats = self._analyze_price_changes(transactions, standards)
+        return [s for s in all_stats if s.is_frequent]
+
+    def analyze_price_changes(
+        self,
+        store_name: str,
+        start_date: str = None,
+        end_date: str = None,
+        threshold: int = None,
+    ) -> PriceChangeAnalysisResult:
+        if threshold is None:
+            threshold = FREQUENT_CHANGE_THRESHOLD
+
+        transactions = self.importer.load_latest_transactions(store_name)
+        if not transactions:
+            raise ValueError(f"未找到门店 {store_name} 的成交数据")
+
+        if start_date or end_date:
+            transactions = [
+                tx for tx in transactions
+                if is_date_in_range(tx.transaction_date, start_date, end_date)
+            ]
+
+        if not transactions:
+            raise ValueError("指定日期范围内没有成交数据")
+
+        standards = self.load_standards()
+        all_stats = self._analyze_price_changes(transactions, standards, threshold)
+
+        frequent_projects = [s for s in all_stats if s.is_frequent]
+        dates = [tx.transaction_date for tx in transactions if tx.transaction_date]
+        dates.sort()
+
+        return PriceChangeAnalysisResult(
+            store_name=store_name,
+            start_date=start_date or (dates[0] if dates else ""),
+            end_date=end_date or (dates[-1] if dates else ""),
+            total_projects=len(all_stats),
+            total_orders=len(transactions),
+            changed_projects=sum(1 for s in all_stats if s.change_count > 1),
+            frequent_change_projects=frequent_projects,
+            all_change_stats=all_stats,
+        )
+
+    def _analyze_price_changes(
+        self,
+        transactions: List[TransactionRecord],
+        standards: List[StandardPrice],
+        threshold: int = None,
+    ) -> List[PriceChangeStat]:
+        if threshold is None:
+            threshold = FREQUENT_CHANGE_THRESHOLD
+
+        project_data: Dict[str, Dict] = defaultdict(lambda: {
+            "prices": [],
+            "name": "",
+            "consultants": set(),
+            "doctors": set(),
+            "dates": [],
+        })
 
         for tx in transactions:
             match_result = self.alias_matcher.match_with_score(tx.project_name)
-            if match_result:
-                code, _ = match_result
-                project_prices[code].append(tx.transaction_price)
-                project_names[code] = tx.project_name
+            if not match_result:
+                continue
+            code, _ = match_result
+            project_data[code]["prices"].append(tx.transaction_price)
+            project_data[code]["name"] = tx.project_name
+            if tx.consultant:
+                project_data[code]["consultants"].add(tx.consultant)
+            if tx.doctor:
+                project_data[code]["doctors"].add(tx.doctor)
+            if tx.transaction_date:
+                project_data[code]["dates"].append(tx.transaction_date)
 
         stats = []
-        for code, prices in project_prices.items():
-            if len(prices) < threshold:
-                continue
-
-            unique_prices = len(set(round(p, 2) for p in prices))
-            if unique_prices < threshold:
-                continue
+        for code, data in project_data.items():
+            prices = data["prices"]
+            unique_prices = sorted(set(round(p, 2) for p in prices))
+            unique_count = len(unique_prices)
 
             standard = next((s for s in standards if s.project_code == code), None)
             std_price = standard.original_price if standard else 0
@@ -326,17 +393,29 @@ class PriceComparator:
             max_p = max(prices)
             avg_p = sum(prices) / len(prices)
 
+            dates = sorted(data["dates"])
+            date_range = f"{dates[0]} ~ {dates[-1]}" if dates else ""
+
+            is_frequent = unique_count >= threshold and len(prices) >= threshold
+
             stat = PriceChangeStat(
-                project_name=project_names.get(code, code),
+                project_name=data.get("name", code),
                 project_code=code,
-                change_count=unique_prices,
+                change_count=unique_count,
                 price_range=f"{min_p:.2f} - {max_p:.2f}",
                 avg_price=avg_p,
                 standard_price=std_price,
+                min_price=min_p,
+                max_price=max_p,
+                order_count=len(prices),
+                consultants=list(data["consultants"]),
+                doctors=list(data["doctors"]),
+                date_range=date_range,
+                is_frequent=is_frequent,
             )
             stats.append(stat)
 
-        stats.sort(key=lambda x: x.change_count, reverse=True)
+        stats.sort(key=lambda x: (x.change_count, x.order_count), reverse=True)
         return stats
 
     def set_anomaly_severity(

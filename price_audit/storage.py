@@ -106,7 +106,7 @@ class Storage:
         self.save_audit_result(result)
         return target
 
-    def get_monthly_summary(self, year: int, month: int) -> Dict:
+    def get_monthly_summary(self, year: int, month: int, detailed: bool = True) -> Dict:
         summary = {
             "year": year,
             "month": month,
@@ -115,11 +115,18 @@ class Storage:
             "total_anomalies": 0,
             "critical_count": 0,
             "warning_count": 0,
+            "ignore_count": 0,
             "total_underprice_amount": 0.0,
             "stores": {},
+            "anomaly_type_ranking": [],
+            "project_ranking": [],
+            "consultant_ranking": [],
+            "doctor_ranking": [],
         }
 
         month_str = f"{year:04d}-{month:02d}"
+
+        all_anomalies = []
 
         if AUDIT_HISTORY_DIR.exists():
             for store_dir in AUDIT_HISTORY_DIR.iterdir():
@@ -133,6 +140,7 @@ class Storage:
                     "anomalies": 0,
                     "critical": 0,
                     "warning": 0,
+                    "ignore": 0,
                     "underprice_amount": 0.0,
                 }
 
@@ -144,7 +152,12 @@ class Storage:
                         store_stats["anomalies"] += data.get("total_anomalies", 0)
                         store_stats["critical"] += data.get("critical_count", 0)
                         store_stats["warning"] += data.get("warning_count", 0)
+                        store_stats["ignore"] += data.get("ignore_count", 0)
                         store_stats["underprice_amount"] += data.get("total_underprice_amount", 0)
+
+                        if detailed:
+                            for anomaly in data.get("anomalies", []):
+                                all_anomalies.append(anomaly)
 
                 if store_stats["audits"] > 0:
                     summary["stores"][store_name] = store_stats
@@ -153,9 +166,122 @@ class Storage:
                     summary["total_anomalies"] += store_stats["anomalies"]
                     summary["critical_count"] += store_stats["critical"]
                     summary["warning_count"] += store_stats["warning"]
+                    summary["ignore_count"] += store_stats["ignore"]
                     summary["total_underprice_amount"] += store_stats["underprice_amount"]
 
+        if detailed and all_anomalies:
+            summary["anomaly_type_ranking"] = self._rank_by_type(all_anomalies)
+            summary["project_ranking"] = self._rank_by_project(all_anomalies)
+            summary["consultant_ranking"] = self._rank_by_consultant(all_anomalies)
+            summary["doctor_ranking"] = self._rank_by_doctor(all_anomalies)
+
         return summary
+
+    def _rank_by_type(self, anomalies: List[Dict]) -> List[Dict]:
+        type_stats = defaultdict(lambda: {"count": 0, "critical": 0, "warning": 0})
+        for a in anomalies:
+            atype = a.get("anomaly_type", "未知")
+            severity = a.get("severity", "")
+            type_stats[atype]["count"] += 1
+            if severity == "严重":
+                type_stats[atype]["critical"] += 1
+            elif severity == "提醒":
+                type_stats[atype]["warning"] += 1
+
+        ranking = []
+        for atype, stats in sorted(type_stats.items(), key=lambda x: -x[1]["count"]):
+            ranking.append({
+                "type": atype,
+                "count": stats["count"],
+                "critical": stats["critical"],
+                "warning": stats["warning"],
+            })
+        return ranking
+
+    def _rank_by_project(self, anomalies: List[Dict]) -> List[Dict]:
+        project_stats = defaultdict(lambda: {
+            "count": 0, "critical": 0, "warning": 0, "underprice_amount": 0.0
+        })
+        for a in anomalies:
+            project = a.get("matched_standard_name", a.get("project_name", "未知"))
+            severity = a.get("severity", "")
+            atype = a.get("anomaly_type", "")
+            project_stats[project]["count"] += 1
+            if severity == "严重":
+                project_stats[project]["critical"] += 1
+            elif severity == "提醒":
+                project_stats[project]["warning"] += 1
+            if atype == "低于底价":
+                project_stats[project]["underprice_amount"] += abs(a.get("diff_value", 0))
+
+        ranking = []
+        for project, stats in sorted(project_stats.items(), key=lambda x: -x[1]["count"]):
+            ranking.append({
+                "project": project,
+                "count": stats["count"],
+                "critical": stats["critical"],
+                "warning": stats["warning"],
+                "underprice_amount": round(stats["underprice_amount"], 2),
+            })
+        return ranking
+
+    def _rank_by_consultant(self, anomalies: List[Dict]) -> List[Dict]:
+        consultant_stats = defaultdict(lambda: {
+            "count": 0, "critical": 0, "warning": 0, "underprice_amount": 0.0
+        })
+        for a in anomalies:
+            consultant = a.get("consultant", "")
+            if not consultant:
+                continue
+            severity = a.get("severity", "")
+            atype = a.get("anomaly_type", "")
+            consultant_stats[consultant]["count"] += 1
+            if severity == "严重":
+                consultant_stats[consultant]["critical"] += 1
+            elif severity == "提醒":
+                consultant_stats[consultant]["warning"] += 1
+            if atype == "低于底价":
+                consultant_stats[consultant]["underprice_amount"] += abs(a.get("diff_value", 0))
+
+        ranking = []
+        for consultant, stats in sorted(consultant_stats.items(), key=lambda x: -x[1]["count"]):
+            ranking.append({
+                "consultant": consultant,
+                "count": stats["count"],
+                "critical": stats["critical"],
+                "warning": stats["warning"],
+                "underprice_amount": round(stats["underprice_amount"], 2),
+            })
+        return ranking
+
+    def _rank_by_doctor(self, anomalies: List[Dict]) -> List[Dict]:
+        doctor_stats = defaultdict(lambda: {
+            "count": 0, "critical": 0, "warning": 0, "underprice_amount": 0.0
+        })
+        for a in anomalies:
+            doctor = a.get("doctor", "")
+            if not doctor:
+                continue
+            severity = a.get("severity", "")
+            atype = a.get("anomaly_type", "")
+            doctor_stats[doctor]["count"] += 1
+            if severity == "严重":
+                doctor_stats[doctor]["critical"] += 1
+            elif severity == "提醒":
+                doctor_stats[doctor]["warning"] += 1
+            if atype == "低于底价":
+                doctor_stats[doctor]["underprice_amount"] += abs(a.get("diff_value", 0))
+
+        ranking = []
+        for doctor, stats in sorted(doctor_stats.items(), key=lambda x: -x[1]["count"]):
+            ranking.append({
+                "doctor": doctor,
+                "count": stats["count"],
+                "critical": stats["critical"],
+                "warning": stats["warning"],
+                "underprice_amount": round(stats["underprice_amount"], 2),
+            })
+        return ranking
 
     def _audit_result_to_dict(self, result: AuditResult) -> Dict:
         return {

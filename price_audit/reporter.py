@@ -5,7 +5,14 @@ from datetime import datetime
 from typing import List, Dict
 from collections import defaultdict
 
-from .models import AuditResult, PriceAnomaly, SeverityLevel, PriceChangeStat
+from .models import (
+    AuditResult,
+    PriceAnomaly,
+    SeverityLevel,
+    PriceChangeStat,
+    StandardVersionDiff,
+    PriceChangeAnalysisResult,
+)
 from .utils import format_price
 from .config import REPORTS_DIR
 
@@ -330,3 +337,271 @@ class Reporter:
         with open(filepath, "w", encoding="utf-8-sig") as f:
             f.write(csv_content)
         return str(filepath)
+
+    def generate_standard_version_diff(self, diff: StandardVersionDiff) -> str:
+        lines = []
+        lines.append("=" * 70)
+        lines.append(f"  标准价版本对比报告")
+        lines.append("=" * 70)
+        lines.append("")
+        lines.append(f"旧版本: {diff.old_version}")
+        lines.append(f"新版本: {diff.new_version}")
+        lines.append(f"总变动数: {diff.total_changes}")
+        lines.append("")
+
+        if diff.new_projects:
+            lines.append("-" * 70)
+            lines.append(f"  新增项目 ({len(diff.new_projects)} 个)")
+            lines.append("-" * 70)
+            for p in diff.new_projects:
+                lines.append(f"  + {p}")
+            lines.append("")
+
+        if diff.removed_projects:
+            lines.append("-" * 70)
+            lines.append(f"  移除项目 ({len(diff.removed_projects)} 个)")
+            lines.append("-" * 70)
+            for p in diff.removed_projects:
+                lines.append(f"  - {p}")
+            lines.append("")
+
+        if diff.price_changes:
+            lines.append("-" * 70)
+            lines.append(f"  价格变动 ({len(diff.price_changes)} 项)")
+            lines.append("-" * 70)
+            lines.append("")
+            for i, d in enumerate(diff.price_changes, 1):
+                direction = "↑" if d.diff_value > 0 else "↓"
+                lines.append(f"[{i}] {d.project_name}")
+                lines.append(f"    {d.field_name}: {format_price(d.old_value)} → {format_price(d.new_value)}")
+                lines.append(f"    变动: {direction} {format_price(abs(d.diff_value))} ({d.diff_percent*100:+.2f}%)")
+                lines.append("")
+
+        if diff.fee_changes:
+            lines.append("-" * 70)
+            lines.append(f"  费用变动 ({len(diff.fee_changes)} 项)")
+            lines.append("-" * 70)
+            lines.append("")
+            for i, d in enumerate(diff.fee_changes, 1):
+                direction = "↑" if d.diff_value > 0 else "↓"
+                lines.append(f"[{i}] {d.project_name}")
+                lines.append(f"    {d.field_name}: {format_price(d.old_value)} → {format_price(d.new_value)}")
+                lines.append(f"    变动: {direction} {format_price(abs(d.diff_value))} ({d.diff_percent*100:+.2f}%)")
+                lines.append("")
+
+        if diff.total_changes == 0:
+            lines.append("  两个版本完全一致，无任何变动。")
+            lines.append("")
+
+        lines.append("=" * 70)
+
+        return "\n".join(lines)
+
+    def generate_price_change_analysis(self, result: PriceChangeAnalysisResult) -> str:
+        lines = []
+        lines.append("=" * 70)
+        lines.append(f"  {result.store_name} - 门店改价分析报告")
+        lines.append("=" * 70)
+        lines.append("")
+        lines.append(f"分析期间: {result.start_date} 至 {result.end_date}")
+        lines.append(f"项目总数: {result.total_projects}")
+        lines.append(f"订单总数: {result.total_orders}")
+        lines.append(f"价格变动项目: {result.changed_projects} 个")
+        lines.append(f"频繁改价项目: {len(result.frequent_change_projects)} 个")
+        lines.append("")
+
+        if result.frequent_change_projects:
+            lines.append("-" * 70)
+            lines.append("  ⚠ 频繁改价项目 (需重点关注)")
+            lines.append("-" * 70)
+            for i, stat in enumerate(result.frequent_change_projects, 1):
+                lines.append("")
+                lines.append(f"[{i}] {stat.project_name}")
+                lines.append(f"    项目编码: {stat.project_code}")
+                lines.append(f"    价格变动次数: {stat.change_count} 个不同价格")
+                lines.append(f"    价格区间: {format_price(stat.min_price)} ~ {format_price(stat.max_price)}")
+                lines.append(f"    平均成交价: {format_price(stat.avg_price)}")
+                lines.append(f"    标准价: {format_price(stat.standard_price)}")
+                lines.append(f"    成交订单数: {stat.order_count} 笔")
+                if stat.consultants:
+                    lines.append(f"    涉及咨询师: {', '.join(stat.consultants)}")
+                if stat.doctors:
+                    lines.append(f"    涉及医生: {', '.join(stat.doctors)}")
+                if stat.date_range:
+                    lines.append(f"    成交日期: {stat.date_range}")
+
+        lines.append("")
+        lines.append("-" * 70)
+        lines.append("  全部项目价格变动情况")
+        lines.append("-" * 70)
+        lines.append("")
+
+        header = f"{'项目名称':<20} {'变动次数':>6} {'最低价':>10} {'最高价':>10} {'平均价':>10} {'订单数':>6}"
+        lines.append(header)
+        lines.append("-" * 70)
+
+        for stat in result.all_change_stats:
+            name = stat.project_name[:18] + "..." if len(stat.project_name) > 20 else stat.project_name
+            line = f"{name:<20} {stat.change_count:>6} {stat.min_price:>9.2f} {stat.max_price:>9.2f} {stat.avg_price:>9.2f} {stat.order_count:>6}"
+            lines.append(line)
+
+        lines.append("")
+        lines.append("=" * 70)
+
+        return "\n".join(lines)
+
+    def generate_detailed_monthly_review(self, year: int, month: int, summary: Dict) -> str:
+        lines = []
+        lines.append("=" * 70)
+        lines.append(f"  {year}年{month}月 - 月度价格稽核复盘（详细版）")
+        lines.append("=" * 70)
+        lines.append("")
+
+        lines.append("-" * 70)
+        lines.append("  一、总体情况")
+        lines.append("-" * 70)
+        lines.append(f"稽核次数: {summary['total_audits']}")
+        lines.append(f"订单总数: {summary['total_orders']}")
+        lines.append(f"异常总数: {summary['total_anomalies']}")
+        lines.append(f"  严重: {summary['critical_count']}")
+        lines.append(f"  提醒: {summary['warning_count']}")
+        lines.append(f"  可忽略: {summary['ignore_count']}")
+        lines.append(f"低于底价总金额: {format_price(summary['total_underprice_amount'])}")
+        lines.append("")
+
+        if summary.get("anomaly_type_ranking"):
+            lines.append("-" * 70)
+            lines.append("  二、异常类型排行")
+            lines.append("-" * 70)
+            lines.append("")
+            for i, item in enumerate(summary["anomaly_type_ranking"], 1):
+                lines.append(f"  {i:2d}. {item['type']:<15} {item['count']:>4} 条  "
+                             f"(严重: {item['critical']}, 提醒: {item['warning']})")
+            lines.append("")
+
+        if summary.get("project_ranking"):
+            lines.append("-" * 70)
+            lines.append("  三、异常项目排行 (Top 10)")
+            lines.append("-" * 70)
+            lines.append("")
+            top_projects = summary["project_ranking"][:10]
+            for i, item in enumerate(top_projects, 1):
+                name = item["project"][:18] + "..." if len(item["project"]) > 20 else item["project"]
+                lines.append(f"  {i:2d}. {name:<20} {item['count']:>4} 条  "
+                             f"(严重: {item['critical']}, 提醒: {item['warning']})  "
+                             f"低于底价: {format_price(item['underprice_amount'])}")
+            lines.append("")
+
+        if summary.get("consultant_ranking"):
+            lines.append("-" * 70)
+            lines.append("  四、咨询师异常排行")
+            lines.append("-" * 70)
+            lines.append("")
+            for i, item in enumerate(summary["consultant_ranking"], 1):
+                lines.append(f"  {i:2d}. {item['consultant']:<10} {item['count']:>4} 条  "
+                             f"(严重: {item['critical']}, 提醒: {item['warning']})  "
+                             f"低于底价: {format_price(item['underprice_amount'])}")
+            lines.append("")
+
+        if summary.get("doctor_ranking"):
+            lines.append("-" * 70)
+            lines.append("  五、医生异常排行")
+            lines.append("-" * 70)
+            lines.append("")
+            for i, item in enumerate(summary["doctor_ranking"], 1):
+                lines.append(f"  {i:2d}. {item['doctor']:<10} {item['count']:>4} 条  "
+                             f"(严重: {item['critical']}, 提醒: {item['warning']})  "
+                             f"低于底价: {format_price(item['underprice_amount'])}")
+            lines.append("")
+
+        lines.append("-" * 70)
+        lines.append("  六、各门店情况")
+        lines.append("-" * 70)
+
+        for store_name, stats in sorted(summary["stores"].items(), key=lambda x: -x[1]["anomalies"]):
+            lines.append("")
+            lines.append(f"【{store_name}】")
+            lines.append(f"  稽核次数: {stats['audits']}")
+            lines.append(f"  订单数: {stats['orders']}")
+            lines.append(f"  异常数: {stats['anomalies']} (严重: {stats['critical']}, 提醒: {stats['warning']})")
+            lines.append(f"  低于底价金额: {format_price(stats['underprice_amount'])}")
+
+        lines.append("")
+        lines.append("=" * 70)
+        lines.append("  复盘结束")
+        lines.append("=" * 70)
+
+        return "\n".join(lines)
+
+    def generate_audit_report_with_changes(
+        self,
+        result: AuditResult,
+        change_stats: List[PriceChangeStat],
+    ) -> str:
+        base_report = self._generate_text_report(result)
+
+        if not change_stats:
+            return base_report
+
+        insert_pos = base_report.rfind("=" * 70 + "\n  报告结束")
+        if insert_pos == -1:
+            insert_pos = len(base_report)
+
+        additional_lines = []
+        additional_lines.append("")
+        additional_lines.append("-" * 70)
+        additional_lines.append("  频繁改价项目 (价格口径需复核)")
+        additional_lines.append("-" * 70)
+
+        if not change_stats:
+            additional_lines.append("  无频繁改价项目")
+        else:
+            for i, stat in enumerate(change_stats, 1):
+                additional_lines.append("")
+                additional_lines.append(f"[{i}] {stat.project_name}")
+                additional_lines.append(f"    价格变动次数: {stat.change_count} 个不同价格")
+                additional_lines.append(f"    价格区间: {format_price(stat.min_price)} ~ {format_price(stat.max_price)}")
+                additional_lines.append(f"    平均成交价: {format_price(stat.avg_price)}")
+                additional_lines.append(f"    成交订单数: {stat.order_count} 笔")
+                if stat.consultants:
+                    additional_lines.append(f"    涉及咨询师: {', '.join(stat.consultants)}")
+
+        return base_report[:insert_pos] + "\n".join(additional_lines) + "\n\n" + base_report[insert_pos:]
+
+    def generate_rectification_with_changes(
+        self,
+        result: AuditResult,
+        change_stats: List[PriceChangeStat],
+        min_severity: SeverityLevel = SeverityLevel.WARNING,
+    ) -> str:
+        base_list = self.generate_rectification_list(result, min_severity)
+
+        if not change_stats:
+            return base_list
+
+        insert_pos = base_list.rfind("  请店长核实以上异常")
+        if insert_pos == -1:
+            insert_pos = len(base_list)
+
+        additional_lines = []
+        additional_lines.append("")
+        additional_lines.append("-" * 70)
+        additional_lines.append("  【需复核价格口径的项目】")
+        additional_lines.append("-" * 70)
+        additional_lines.append("  以下项目成交价波动较大，请店长确认价格执行口径是否统一：")
+        additional_lines.append("")
+
+        for i, stat in enumerate(change_stats, 1):
+            additional_lines.append(f"  {i}. {stat.project_name}")
+            additional_lines.append(f"     变动次数: {stat.change_count} 个不同价格")
+            additional_lines.append(f"     价格区间: {format_price(stat.min_price)} ~ {format_price(stat.max_price)}")
+            additional_lines.append(f"     标准价: {format_price(stat.standard_price)}")
+            additional_lines.append(f"     成交笔数: {stat.order_count} 笔")
+            if stat.consultants:
+                additional_lines.append(f"     涉及咨询师: {', '.join(stat.consultants)}")
+            additional_lines.append("")
+
+        additional_lines.append("  请核对以上项目的价格执行标准，确保全店口径一致。")
+        additional_lines.append("")
+
+        return base_list[:insert_pos] + "\n".join(additional_lines) + base_list[insert_pos:]

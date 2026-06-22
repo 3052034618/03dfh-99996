@@ -2,11 +2,11 @@
   {
     "project_code": "PRJ001",
     "project_name": "超皮秒全面部",
-    "original_price": 3800.0,
-    "floor_price": 3200.0,
-    "doctor_fee": 800.0,
+    "original_price": 4200.0,
+    "floor_price": 3600.0,
+    "doctor_fee": 900.0,
     "anesthesia_fee": 200.0,
-    "material_fee": 500.0,
+    "material_fee": 550.0,
     "category": "激光美容",
     "aliases": [
       "皮秒全脸;超皮秒全脸;皮秒全面部"
@@ -15,11 +15,11 @@
   {
     "project_code": "PRJ002",
     "project_name": "热玛吉4代全面部",
-    "original_price": 12800.0,
-    "floor_price": 10800.0,
-    "doctor_fee": 2000.0,
+    "original_price": 13800.0,
+    "floor_price": 11800.0,
+    "doctor_fee": 2200.0,
     "anesthesia_fee": 300.0,
-    "material_fee": 800.0,
+    "material_fee": 850.0,
     "category": "射频抗衰",
     "aliases": [
       "热玛吉四代;热玛吉脸"
@@ -28,11 +28,11 @@
   {
     "project_code": "PRJ003",
     "project_name": "超声炮全面部",
-    "original_price": 8800.0,
-    "floor_price": 7200.0,
-    "doctor_fee": 1500.0,
+    "original_price": 9200.0,
+    "floor_price": 7600.0,
+    "doctor_fee": 1600.0,
     "anesthesia_fee": 200.0,
-    "material_fee": 600.0,
+    "material_fee": 650.0,
     "category": "射频抗衰",
     "aliases": [
       "半岛超声炮;超声炮全脸"
@@ -54,9 +54,9 @@
   {
     "project_code": "PRJ005",
     "project_name": "肉毒素除皱(衡力)",
-    "original_price": 1280.0,
-    "floor_price": 980.0,
-    "doctor_fee": 200.0,
+    "original_price": 1380.0,
+    "floor_price": 1080.0,
+    "doctor_fee": 250.0,
     "anesthesia_fee": 50.0,
     "material_fee": 50.0,
     "category": "注射美容",
@@ -67,11 +67,11 @@
   {
     "project_code": "PRJ006",
     "project_name": "光子嫩肤(IPL全面部)",
-    "original_price": 1580.0,
-    "floor_price": 1200.0,
-    "doctor_fee": 300.0,
+    "original_price": 1680.0,
+    "floor_price": 1280.0,
+    "doctor_fee": 350.0,
     "anesthesia_fee": 100.0,
-    "material_fee": 150.0,
+    "material_fee": 180.0,
     "category": "激光美容",
     "aliases": [
       "强脉冲光;IPL嫩肤"
@@ -80,11 +80,11 @@
   {
     "project_code": "PRJ007",
     "project_name": "水光针(基础款)",
-    "original_price": 980.0,
-    "floor_price": 780.0,
-    "doctor_fee": 200.0,
+    "original_price": 1080.0,
+    "floor_price": 880.0,
+    "doctor_fee": 250.0,
     "anesthesia_fee": 80.0,
-    "material_fee": 300.0,
+    "material_fee": 350.0,
     "category": "注射美容",
     "aliases": [
       "基础水光;水光补水"
@@ -93,11 +93,11 @@
   {
     "project_code": "PRJ008",
     "project_name": "双眼皮(全切)",
-    "original_price": 8800.0,
-    "floor_price": 7200.0,
-    "doctor_fee": 3000.0,
-    "anesthesia_fee": 500.0,
-    "material_fee": 800.0,
+    "original_price": 9800.0,
+    "floor_price": 8000.0,
+    "doctor_fee": 3200.0,
+    "anesthesia_fee": 600.0,
+    "material_fee": 900.0,
     "category": "整形外科",
     "aliases": [
       "全切双眼皮;全切重睑"
@@ -106,11 +106,11 @@
   {
     "project_code": "PRJ009",
     "project_name": "隆鼻(硅胶假体)",
-    "original_price": 12800.0,
-    "floor_price": 10500.0,
-    "doctor_fee": 3500.0,
-    "anesthesia_fee": 600.0,
-    "material_fee": 1200.0,
+    "original_price": 13800.0,
+    "floor_price": 11500.0,
+    "doctor_fee": 3800.0,
+    "anesthesia_fee": 700.0,
+    "material_fee": 1300.0,
     "category": "整形外科",
     "aliases": [
       "假体隆鼻;硅胶隆鼻"
@@ -119,14 +119,40 @@
   {
     "project_code": "PRJ010",
     "project_name": "瘦脸针(衡力)",
-    "original_price": 1980.0,
-    "floor_price": 1580.0,
-    "doctor_fee": 300.0,
+    "original_price": 2180.0,
+    "floor_price": 1780.0,
+    "doctor_fee": 350.0,
     "anesthesia_fee": 50.0,
     "material_fee": 50.0,
     "category": "注射美容",
     "aliases": [
       "衡力瘦脸;肉毒素瘦脸"
+    ]
+  },
+  {
+    "project_code": "PRJ011",
+    "project_name": "热玛吉5代全面部",
+    "original_price": 19800.0,
+    "floor_price": 16800.0,
+    "doctor_fee": 3000.0,
+    "anesthesia_fee": 400.0,
+    "material_fee": 1000.0,
+    "category": "射频抗衰",
+    "aliases": [
+      "热玛吉五代;热玛吉5代"
+    ]
+  },
+  {
+    "project_code": "PRJ012",
+    "project_name": "嗨体熊猫针",
+    "original_price": 3800.0,
+    "floor_price": 3200.0,
+    "doctor_fee": 400.0,
+    "anesthesia_fee": 50.0,
+    "material_fee": 50.0,
+    "category": "注射美容",
+    "aliases": [
+      "熊猫针;嗨体去黑眼圈"
     ]
   }
 ]

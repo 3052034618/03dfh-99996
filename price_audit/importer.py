@@ -1,11 +1,18 @@
 import csv
 import json
+import re
 from pathlib import Path
-from typing import List, Dict, Tuple
+from typing import List, Dict, Tuple, Optional
 from datetime import datetime
 
-from .models import StandardPrice, TransactionRecord
-from .utils import parse_date, parse_float, normalize_text
+from .models import (
+    StandardPrice,
+    TransactionRecord,
+    StandardVersionInfo,
+    StandardVersionDiff,
+    StandardPriceDiff,
+)
+from .utils import parse_date, parse_float, normalize_text, calc_diff_percent
 from .config import STANDARD_PRICE_DIR, TRANSACTION_DIR
 from .matcher import AliasMatcher
 
@@ -328,3 +335,139 @@ class DataImporter:
             if d.is_dir():
                 stores.append(d.name)
         return sorted(stores)
+
+    def list_standard_versions(self) -> List[StandardVersionInfo]:
+        if not STANDARD_PRICE_DIR.exists():
+            return []
+
+        versions = []
+        for f in STANDARD_PRICE_DIR.glob("standard_*.json"):
+            if f.name == "latest.json":
+                continue
+            version_id = f.stem.replace("standard_", "")
+            try:
+                data = self._read_json(f)
+                count = len(data) if isinstance(data, list) else len(data.get("prices", []))
+                created_at = ""
+                match = re.search(r"(\d{8}_\d{6})", version_id)
+                if match:
+                    time_str = match.group(1)
+                    try:
+                        dt = datetime.strptime(time_str, "%Y%m%d_%H%M%S")
+                        created_at = dt.strftime("%Y-%m-%d %H:%M:%S")
+                    except ValueError:
+                        pass
+
+                versions.append(StandardVersionInfo(
+                    version_id=version_id,
+                    version_name=f"标准价 {version_id}",
+                    created_at=created_at,
+                    project_count=count,
+                    file_path=str(f),
+                ))
+            except (json.JSONDecodeError, IOError):
+                pass
+
+        versions.sort(key=lambda v: v.created_at, reverse=True)
+        return versions
+
+    def load_standard_version(self, version_id: str) -> List[StandardPrice]:
+        target_path = STANDARD_PRICE_DIR / f"standard_{version_id}.json"
+        if not target_path.exists():
+            raise ValueError(f"未找到标准价版本: {version_id}")
+        return self._read_standard_json(target_path)
+
+    def compare_standard_versions(
+        self,
+        old_version_id: str,
+        new_version_id: str,
+    ) -> StandardVersionDiff:
+        old_prices = self.load_standard_version(old_version_id)
+        new_prices = self.load_standard_version(new_version_id)
+
+        old_map = {p.project_code: p for p in old_prices}
+        new_map = {p.project_code: p for p in new_prices}
+
+        old_codes = set(old_map.keys())
+        new_codes = set(new_map.keys())
+
+        new_projects = [new_map[code].project_name for code in (new_codes - old_codes)]
+        removed_projects = [old_map[code].project_name for code in (old_codes - new_codes)]
+
+        common_codes = old_codes & new_codes
+
+        price_changes: List[StandardPriceDiff] = []
+        fee_changes: List[StandardPriceDiff] = []
+
+        price_fields = ["original_price", "floor_price"]
+        fee_fields = ["doctor_fee", "anesthesia_fee", "material_fee"]
+
+        field_names = {
+            "original_price": "标准价",
+            "floor_price": "底价",
+            "doctor_fee": "医生费",
+            "anesthesia_fee": "麻药费",
+            "material_fee": "耗材费",
+        }
+
+        for code in common_codes:
+            old_p = old_map[code]
+            new_p = new_map[code]
+
+            for field in price_fields:
+                old_val = getattr(old_p, field)
+                new_val = getattr(new_p, field)
+                if abs(old_val - new_val) > 0.01:
+                    diff = StandardPriceDiff(
+                        project_code=code,
+                        project_name=new_p.project_name,
+                        field_name=field_names[field],
+                        old_value=old_val,
+                        new_value=new_val,
+                        diff_value=new_val - old_val,
+                        diff_percent=calc_diff_percent(old_val, new_val),
+                    )
+                    price_changes.append(diff)
+
+            for field in fee_fields:
+                old_val = getattr(old_p, field)
+                new_val = getattr(new_p, field)
+                if abs(old_val - new_val) > 0.01:
+                    diff = StandardPriceDiff(
+                        project_code=code,
+                        project_name=new_p.project_name,
+                        field_name=field_names[field],
+                        old_value=old_val,
+                        new_value=new_val,
+                        diff_value=new_val - old_val,
+                        diff_percent=calc_diff_percent(old_val, new_val) if old_val > 0 else 0,
+                    )
+                    fee_changes.append(diff)
+
+        total_changes = len(new_projects) + len(removed_projects) + len(price_changes) + len(fee_changes)
+
+        return StandardVersionDiff(
+            old_version=old_version_id,
+            new_version=new_version_id,
+            total_changes=total_changes,
+            new_projects=new_projects,
+            removed_projects=removed_projects,
+            price_changes=price_changes,
+            fee_changes=fee_changes,
+        )
+
+    def import_standard_prices_with_version(
+        self,
+        file_path: str,
+        version_name: str = None,
+    ) -> Tuple[List[StandardPrice], int, str]:
+        prices, count = self.import_standard_prices(file_path)
+
+        versions = self.list_standard_versions()
+        version_id = versions[0].version_id if versions else ""
+
+        return prices, count, version_id
+
+    def _read_json(self, path: Path) -> Dict:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
