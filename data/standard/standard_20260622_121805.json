@@ -1,0 +1,132 @@
+[
+  {
+    "project_code": "PRJ001",
+    "project_name": "超皮秒全面部",
+    "original_price": 3800.0,
+    "floor_price": 3200.0,
+    "doctor_fee": 800.0,
+    "anesthesia_fee": 200.0,
+    "material_fee": 500.0,
+    "category": "激光美容",
+    "aliases": [
+      "皮秒全脸;超皮秒全脸;皮秒全面部"
+    ]
+  },
+  {
+    "project_code": "PRJ002",
+    "project_name": "热玛吉4代全面部",
+    "original_price": 12800.0,
+    "floor_price": 10800.0,
+    "doctor_fee": 2000.0,
+    "anesthesia_fee": 300.0,
+    "material_fee": 800.0,
+    "category": "射频抗衰",
+    "aliases": [
+      "热玛吉四代;热玛吉脸"
+    ]
+  },
+  {
+    "project_code": "PRJ003",
+    "project_name": "超声炮全面部",
+    "original_price": 8800.0,
+    "floor_price": 7200.0,
+    "doctor_fee": 1500.0,
+    "anesthesia_fee": 200.0,
+    "material_fee": 600.0,
+    "category": "射频抗衰",
+    "aliases": [
+      "半岛超声炮;超声炮全脸"
+    ]
+  },
+  {
+    "project_code": "PRJ004",
+    "project_name": "玻尿酸填充(乔雅登雅致)",
+    "original_price": 6800.0,
+    "floor_price": 5800.0,
+    "doctor_fee": 500.0,
+    "anesthesia_fee": 100.0,
+    "material_fee": 100.0,
+    "category": "注射美容",
+    "aliases": [
+      "乔雅登雅致;玻尿酸雅致"
+    ]
+  },
+  {
+    "project_code": "PRJ005",
+    "project_name": "肉毒素除皱(衡力)",
+    "original_price": 1280.0,
+    "floor_price": 980.0,
+    "doctor_fee": 200.0,
+    "anesthesia_fee": 50.0,
+    "material_fee": 50.0,
+    "category": "注射美容",
+    "aliases": [
+      "衡力除皱;衡力肉毒素"
+    ]
+  },
+  {
+    "project_code": "PRJ006",
+    "project_name": "光子嫩肤(IPL全面部)",
+    "original_price": 1580.0,
+    "floor_price": 1200.0,
+    "doctor_fee": 300.0,
+    "anesthesia_fee": 100.0,
+    "material_fee": 150.0,
+    "category": "激光美容",
+    "aliases": [
+      "强脉冲光;IPL嫩肤"
+    ]
+  },
+  {
+    "project_code": "PRJ007",
+    "project_name": "水光针(基础款)",
+    "original_price": 980.0,
+    "floor_price": 780.0,
+    "doctor_fee": 200.0,
+    "anesthesia_fee": 80.0,
+    "material_fee": 300.0,
+    "category": "注射美容",
+    "aliases": [
+      "基础水光;水光补水"
+    ]
+  },
+  {
+    "project_code": "PRJ008",
+    "project_name": "双眼皮(全切)",
+    "original_price": 8800.0,
+    "floor_price": 7200.0,
+    "doctor_fee": 3000.0,
+    "anesthesia_fee": 500.0,
+    "material_fee": 800.0,
+    "category": "整形外科",
+    "aliases": [
+      "全切双眼皮;全切重睑"
+    ]
+  },
+  {
+    "project_code": "PRJ009",
+    "project_name": "隆鼻(硅胶假体)",
+    "original_price": 12800.0,
+    "floor_price": 10500.0,
+    "doctor_fee": 3500.0,
+    "anesthesia_fee": 600.0,
+    "material_fee": 1200.0,
+    "category": "整形外科",
+    "aliases": [
+      "假体隆鼻;硅胶隆鼻"
+    ]
+  },
+  {
+    "project_code": "PRJ010",
+    "project_name": "瘦脸针(衡力)",
+    "original_price": 1980.0,
+    "floor_price": 1580.0,
+    "doctor_fee": 300.0,
+    "anesthesia_fee": 50.0,
+    "material_fee": 50.0,
+    "category": "注射美容",
+    "aliases": [
+      "衡力瘦脸;肉毒素瘦脸"
+    ]
+  }
+]
